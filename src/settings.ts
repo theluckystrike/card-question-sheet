@@ -1,5 +1,5 @@
-import { PluginSettingTab, type SettingDefinitionItem } from 'obsidian';
-import { sponsorsSettingItems } from './license/github-obsidian';
+import { PluginSettingTab, type SettingDefinitionItem, type Setting } from 'obsidian';
+import { sponsorsSettingItems, proNoticeKind, renderProValueCard } from './license/github-obsidian';
 import { PRO_UI } from './pro';
 import type CardQuestionSheetPlugin from './main';
 import { helloSettingItems } from './hello/settings';
@@ -11,6 +11,6 @@ export class CardQuestionSheetSettingTab extends PluginSettingTab {
  }
 
  productSettingDefinitions(): SettingDefinitionItem[] {
-  return [...(this.tool.pro ? sponsorsSettingItems(this.tool.pro, PRO_UI) : []), { name: 'Page settings', desc: 'Free export uses A4 pages, 48 point margins, 12 point text and 48 points of answer space. Pro page controls and named settings are in the selection preview.' }];
+  return [{ name: 'Pro catalog value', visible: () => !this.tool.pro || proNoticeKind(this.tool.pro) === 'pitch', render: (setting: Setting) => { setting.settingEl.empty(); renderProValueCard(setting.settingEl, { pluginId: 'card-question-sheet', surface: 'settings', detail: PRO_UI.proSummary }); } }, ...(this.tool.pro ? sponsorsSettingItems(this.tool.pro, PRO_UI) : []), { name: 'Page settings', desc: 'Free export uses A4 pages, 48 point margins, 12 point text and 48 points of answer space. Pro page controls and named settings are in the selection preview.' }];
  }
 }
