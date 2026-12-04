@@ -11,6 +11,26 @@ export class CardQuestionSheetSettingTab extends PluginSettingTab {
  }
 
  productSettingDefinitions(): SettingDefinitionItem[] {
-  return [{ name: 'Pro catalog value', visible: () => !this.tool.pro || proNoticeKind(this.tool.pro) === 'pitch', render: (setting: Setting) => { setting.settingEl.empty(); renderProValueCard(setting.settingEl, { pluginId: 'card-question-sheet', surface: 'settings', detail: PRO_UI.proSummary }); } }, ...(this.tool.pro ? sponsorsSettingItems(this.tool.pro, PRO_UI) : []), { name: 'Page settings', desc: 'Free export uses A4 pages, 48 point margins, 12 point text and 48 points of answer space. Pro page controls and named settings are in the selection preview.' }];
+  return [
+   {
+    name: 'Pro catalog value',
+    visible: () => !this.tool.pro || proNoticeKind(this.tool.pro) === 'pitch',
+    render: (setting: Setting) => {
+     setting.settingEl.empty();
+     renderProValueCard(setting.settingEl, {
+      pluginId: 'card-question-sheet',
+      surface: 'settings',
+      detail: PRO_UI.proSummary,
+      proFeatures: [
+       'Save named page layout presets with custom margins, text size, and answer space',
+       'Export question sheets from an entire folder and its subfolders into one PDF',
+       'Filter folder exports by an exact tag match before generating the sheet',
+      ],
+     });
+    },
+   },
+   ...(this.tool.pro ? sponsorsSettingItems(this.tool.pro, PRO_UI) : []),
+   { name: 'Page settings', desc: 'Free export uses A4 pages, 48 point margins, 12 point text and 48 points of answer space. Pro page controls and named settings are in the selection preview.' },
+  ];
  }
 }
