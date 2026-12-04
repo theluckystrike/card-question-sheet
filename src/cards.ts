@@ -5,7 +5,9 @@ export interface Parsed { cards: Card[]; unsupported: Unsupported[] }
 /** Read one plain text card per line. Keep the source text for error reports. */
 export function parseCards(text: string, source = ''): Parsed {
  const result: Parsed = { cards: [], unsupported: [] };
- const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/);
+ if (typeof text !== 'string' || text.length === 0) return result;
+ const safeSource = typeof source === 'string' ? source : '';
+ const lines = text.replace(/^\uFEFF/, '').split(/\r\n|\r|\n/);
  // A first line of --- without a closing line is a rule, not frontmatter.
  let frontmatter = lines[0]?.trim() === '---' && lines.slice(1).some((l) => /^(---|\.\.\.)$/.test(l.trim()));
  let fence: { char: string; length: number } | null = null;
@@ -30,20 +32,29 @@ export function parseCards(text: string, source = ''): Parsed {
   const question = sep ? value.slice(0, sep.index).trim() : '';
   const answer = sep ? value.slice(sep.index + sep[0].length).trim() : '';
   if (!reason && (!question || !answer)) reason = 'Empty question or answer';
-  if (reason) { result.unsupported.push({ line: i + 1, source, text: raw, reason }); continue; }
-  result.cards.push({ question, answer, line: i + 1, source });
-  if (sep![0].length === 3) result.cards.push({ question: answer, answer: question, line: i + 1, source });
+  if (reason) { result.unsupported.push({ line: i + 1, source: safeSource, text: raw, reason }); continue; }
+  result.cards.push({ question, answer, line: i + 1, source: safeSource });
+  if (sep![0].length === 3) result.cards.push({ question: answer, answer: question, line: i + 1, source: safeSource });
  }
  return result;
 }
 
 /** Use a new name. The vault create operation also refuses an existing file. */
 export function outputPath(source: string, exists: (path: string) => boolean): string {
- const base = source.replace(/\.md$/i, '') + ' questions';
+ const normalized = typeof source === 'string' ? source.replace(/\\/g, '/').replace(/^\/+/, '').trim() : '';
+ const stem = normalized.replace(/\.md$/i, '') || 'Cards';
+ const base = stem + ' questions';
  for (let n = 0; n < 10000; n++) {
   const path = `${base}${n ? ' ' + n : ''}.pdf`;
   if (!exists(path)) return path;
  }
  throw new Error('No free output name.');
 }
-export function inFolder(path: string, folder: string): boolean { return !folder || path.startsWith(folder + '/'); }
+export function inFolder(path: string, folder: string): boolean {
+ if (typeof path !== 'string' || !path) return false;
+ if (typeof folder !== 'string') return true;
+ const cleanFolder = folder.replace(/\\/g, '/').trim().replace(/^\/+|\/+$/g, '');
+ if (!cleanFolder || cleanFolder === '.') return true;
+ const cleanPath = path.replace(/\\/g, '/').replace(/^\/+/, '');
+ return cleanPath.startsWith(cleanFolder + '/');
+}

@@ -44,4 +44,13 @@ describe('PDF text and layout', () => {
   expect(pageSettings({ margin: NaN, textSize: Infinity, answerSpace: -1 })).toEqual({ ...DEFAULT_PAGE, answerSpace: 0 });
   expect(wrapText('😀😀😀', 2, (s) => [...s].length)).toEqual(['😀😀', '😀']);
  });
+ it('guards wrapText, missingGlyphs, layoutSheet, and makePdf against null or invalid values', async () => {
+  expect(() => wrapText('Hello', NaN, (s) => s.length)).toThrow('Page width must be positive');
+  expect(() => wrapText('Hello', 0, (s) => s.length)).toThrow('Page width must be positive');
+  expect(wrapText(null as unknown as string, 100, (s) => s.length)).toEqual([]);
+  expect(missingGlyphs(null as unknown as string)).toEqual([]);
+  expect(missingGlyphs('')).toEqual([]);
+  expect(layoutSheet(null as unknown as never[], DEFAULT_PAGE, (s) => s.length)).toEqual([]);
+  await expect(makePdf(null as unknown as never[])).rejects.toThrow('Select at least one card');
+ });
 });

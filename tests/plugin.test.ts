@@ -4,7 +4,7 @@ import CardQuestionSheetPlugin from '../src/main';
 import { bindPro, resetPro, SPONSORS, isPro, onProChange } from '../src/pro';
 import { PreviewModal } from '../src/preview';
 import { DEFAULT_PAGE } from '../src/pdf';
-import { parseCards } from '../src/cards';
+import { parseCards, outputPath, inFolder } from '../src/cards';
 import manifest from '../manifest.json';
 afterEach(resetPro);
 function plugin() {
@@ -87,5 +87,40 @@ describe('review defects', () => {
  it('uses the singular for one card', () => {
   const tool = plugin(); const modal = new PreviewModal(tool, parseCards('A::1'), 'Cards.md', false); modal.open();
   expect(modal.contentEl.querySelector('.cqs-count')?.textContent).toBe('1 card found • 1 selected'); modal.close();
+ });
+});
+
+describe('defensive edge cases', () => {
+ it('handles null, empty, BOM, CRLF, and CR-only inputs in parseCards', () => {
+  expect(parseCards(null as unknown as string)).toEqual({ cards: [], unsupported: [] });
+  expect(parseCards('')).toEqual({ cards: [], unsupported: [] });
+  expect(parseCards('\uFEFF---\r\ntags: a\r\n---\r\nQ1::A1\rQ2::A2', null as unknown as string).cards).toEqual([
+   { question: 'Q1', answer: 'A1', line: 4, source: '' },
+   { question: 'Q2', answer: 'A2', line: 5, source: '' },
+  ]);
+ });
+
+ it('normalizes Windows paths and empty inputs in outputPath and inFolder', () => {
+  expect(outputPath('Study\\Deck.md', () => false)).toBe('Study/Deck questions.pdf');
+  expect(outputPath('', () => false)).toBe('Cards questions.pdf');
+  expect(outputPath(null as unknown as string, () => false)).toBe('Cards questions.pdf');
+  expect(inFolder('Study\\Sub\\Deck.md', 'Study\\Sub\\')).toBe(true);
+  expect(inFolder('Study\\Deck.md', '.')).toBe(true);
+  expect(inFolder('StudyOther/Deck.md', 'Study')).toBe(false);
+  expect(inFolder(null as unknown as string, 'Study')).toBe(false);
+ });
+
+ it('clears preview, pro, and saving state safely on repeated onunload', async () => {
+  const tool = plugin(); pro(true);
+  const close = vi.fn();
+  tool.preview = { close } as never;
+  tool.pro = { isPro: () => true } as never;
+  tool.onunload();
+  expect(close).toHaveBeenCalledTimes(1);
+  expect(tool.preview).toBeNull();
+  expect(tool.pro).toBeNull();
+  expect(isPro()).toBe(false);
+  expect(() => tool.onunload()).not.toThrow();
+  expect(await tool.savePreset(null as unknown as string, DEFAULT_PAGE)).toBe(false);
  });
 });

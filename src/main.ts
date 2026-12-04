@@ -17,8 +17,9 @@ export default class CardQuestionSheetPlugin extends Plugin {
  async onload(): Promise<void> {
    // First: "What's new" reads its state before the settings load (packages/hello). It does not wait.
    setupHello(this, WHATS_NEW);
-  const saved = await this.loadData() as Partial<SavedSettings> | null;
-  this.settings = { presets: Array.isArray(saved?.presets) ? saved.presets.filter((p) => p && typeof p.name === 'string').map((p) => ({ name: p.name, page: pageSettings(p.page) })) : [] };
+  const raw = await this.loadData() as unknown;
+  const saved = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw as Partial<SavedSettings> : null;
+  this.settings = { presets: Array.isArray(saved?.presets) ? saved.presets.filter((p) => p && typeof p.name === 'string' && p.name.trim().length > 0).map((p) => ({ name: p.name.trim(), page: pageSettings(p.page) })) : [] };
   const pro = createGitHubSponsors(this.app, this.manifest.id, SPONSORS, this);
   pro.init(); this.pro = pro; bindPro(pro);
   const tab = new CardQuestionSheetSettingTab(this.app, this);
@@ -28,7 +29,14 @@ export default class CardQuestionSheetPlugin extends Plugin {
   this.addCommand({ id: 'export-folder', name: proLabel('Export folder as a question sheet'), callback: () => { if (this.requirePro()) new FolderModal(this).open(); } });
   this.app.workspace.onLayoutReady(() => { void pro.refresh(); this.registerInterval(window.setInterval(() => void pro.refresh(), 6 * 60 * 60 * 1000)); });
  }
- onunload(): void { this.preview?.close(); resetPro(); }
+ onunload(): void {
+  const preview = this.preview;
+  this.preview = null;
+  preview?.close();
+  this.pro = null;
+  this.saving = false;
+  resetPro();
+ }
  requirePro(): boolean { if (isPro()) return true; proNotice('This feature needs pro.'); return false; }
  openCurrent(): void {
   const view = this.app.workspace.getActiveViewOfType(MarkdownView);
@@ -40,9 +48,10 @@ export default class CardQuestionSheetPlugin extends Plugin {
  }
  async openFolder(folder: string, tag: string): Promise<void> {
   if (!this.requirePro()) return;
-  const root = folder.trim() ? normalizePath(folder.trim()).replace(/\/$/, '') : '';
+  const rawFolder = typeof folder === 'string' ? folder.replace(/\\/g, '/').trim() : '';
+  const root = rawFolder ? normalizePath(rawFolder).replace(/\/$/, '') : '';
   if (root && !(this.app.vault.getAbstractFileByPath(root) instanceof TFolder)) throw new Error('The folder does not exist.');
-  const filter = tag.trim().replace(/^#/, '');
+  const filter = typeof tag === 'string' ? tag.trim().replace(/^#/, '') : '';
   if (filter && /\s|#/.test(filter)) throw new Error('Enter one tag without spaces.');
   const parsed: Parsed = { cards: [], unsupported: [] };
   const files = this.app.vault.getMarkdownFiles().filter((f) => inFolder(f.path, root)).sort((a, b) => a.path.localeCompare(b.path));
@@ -70,7 +79,7 @@ export default class CardQuestionSheetPlugin extends Plugin {
  }
  async savePreset(name: string, page: PageSettings): Promise<boolean> {
   if (!this.requirePro()) return false;
-  const value = name.trim(); if (!value) { new Notice('Enter a name for the page settings.'); return false; }
+  const value = typeof name === 'string' ? name.trim() : ''; if (!value) { new Notice('Enter a name for the page settings.'); return false; }
   const presets = this.settings.presets.filter((p) => p.name !== value);
   const next = { presets: [...presets, { name: value, page: pageSettings(page) }] };
   try { await this.saveData(next); this.settings = next; new Notice('Saved page settings.'); return true; }

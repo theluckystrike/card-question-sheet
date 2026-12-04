@@ -14,6 +14,8 @@ const HEIGHT = 841.89;
 
 /** Split long words by Unicode code point. Keep the text inside the page width. */
 export function wrapText(text: string, width: number, measure: (text: string) => number): string[] {
+ if (typeof width !== 'number' || !Number.isFinite(width) || width <= 0) throw new Error('Page width must be positive.');
+ if (typeof text !== 'string' || !text.trim()) return [];
  const lines: string[] = [];
  let current = '';
  for (const word of text.trim().split(/\s+/u)) {
@@ -30,6 +32,7 @@ export function wrapText(text: string, width: number, measure: (text: string) =>
  return lines;
 }
 export function layoutSheet(cards: Card[], settings: PageSettings, measure: (text: string) => number): SheetPage[] {
+ if (!Array.isArray(cards) || cards.length === 0) return [];
  const s = pageSettings(settings);
  const pages: SheetPage[] = [];
  const lineHeight = s.textSize * 1.5;
@@ -54,11 +57,12 @@ export function layoutSheet(cards: Card[], settings: PageSettings, measure: (tex
  return pages.filter((page) => page.lines.length > 0);
 }
 export function missingGlyphs(text: string): string[] {
+ if (typeof text !== 'string' || text.length === 0) return [];
  const font = bundledFont();
  return [...new Set([...text].filter((c) => !/\s/u.test(c) && !font.glyphId(c)))];
 }
 export async function makePdf(cards: Card[], settings = DEFAULT_PAGE): Promise<Uint8Array> {
- if (!cards.length) throw new Error('Select at least one card.');
+ if (!Array.isArray(cards) || !cards.length) throw new Error('Select at least one card.');
  const missing = missingGlyphs(cards.map((c) => c.question + ' ' + c.answer).join(' '));
  if (missing.length) throw new Error(`The bundled Noto Sans font has no glyph for ${missing.map((c) => `${c} (U+${c.codePointAt(0)!.toString(16).toUpperCase()})`).join(', ')}. No PDF was saved.`);
  const font = bundledFont(); const s = pageSettings(settings);
